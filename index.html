@@ -1066,23 +1066,24 @@
          * 무료: MBTI 코어 3 + 도드라진 기질 3(각 1문장) + 교차 역동 2
          * 잠금: MBTI 코어 2 + 남은 기질 9 + 교차 역동 1
          */
-        function assembleCategory(coreList, tciByDim, spotlight, crossList) {
-            const freeCore = coreList.slice(0, 3);
-            const lockedCore = coreList.slice(3);
+        function assembleCategory(coreList, tciByDim, crossList) {
+            // 무료 8문장 = MBTI 코어 2 + 4대 기질(NS/HA/RD/PS) 각 1문장(4) + 교차 역동 2문장
+            // 잠금 12문장 = MBTI 코어 3 + 4대 기질 각 2문장(8) + 교차 역동 1문장 (총 20문장)
+            const freeCore = coreList.slice(0, 2);
+            const lockedCore = coreList.slice(2);
 
-            const freeTci = [];
-            const lockedTci = [];
-
-            spotlight.forEach(key => {
-                freeTci.push(tciByDim[key][0]);
-                lockedTci.push(...tciByDim[key].slice(1));
-            });
-
-            TCI_KEYS.forEach(key => {
-                if (!spotlight.includes(key)) {
-                    lockedTci.push(...tciByDim[key]);
-                }
-            });
+            const freeTci = [
+                tciByDim.NS[0],
+                tciByDim.HA[0],
+                tciByDim.RD[0],
+                tciByDim.PS[0]
+            ];
+            const lockedTci = [
+                ...tciByDim.NS.slice(1),
+                ...tciByDim.HA.slice(1),
+                ...tciByDim.RD.slice(1),
+                ...tciByDim.PS.slice(1)
+            ];
 
             return {
                 free: [...freeCore, ...freeTci, ...crossList.slice(0, 2)],
@@ -1113,7 +1114,7 @@
                 TCI_KEYS.forEach(key => {
                     tciByDim[key] = mods[key][category];
                 });
-                generated[category] = assembleCategory(core[category], tciByDim, spotlight, crossDynamics[category]);
+                generated[category] = assembleCategory(core[category], tciByDim, crossDynamics[category]);
             });
 
             return generated;
