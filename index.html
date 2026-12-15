@@ -484,8 +484,16 @@
          * ============================================================================
          * 0. 플랜 설정 · 결제 연동 지점 (PAYMENT HOOK)
          * ----------------------------------------------------------------------------
-         * 무료 버전은 카테고리(장점·단점·난관·처방)마다 앞 8문장만 공개하고,
-         * 나머지 12문장은 잠금 상태로 남겨 둡니다.
+         * 잠금은 3단계입니다. (토스 미니앱 uru-toss 와 같은 구조)
+         *   1단계 무료   : 카테고리(장점·단점·난관·처방)마다 앞 8문장 공개
+         *   2단계 광고   : 보상형 광고 1회 시청 → +2문장 (총 10문장 공개)
+         *   3단계 유료   : 정밀 리포트 결제 → 20문장 전부 공개 (1,980원)
+         *
+         * [광고 붙이는 방법]
+         *  1) PLAN_CONFIG.adRewardHandler 에 보상형 광고 함수를 꽂습니다.
+         *     예) PLAN_CONFIG.adRewardHandler = (resultCode) => loadRewardedAd(resultCode);
+         *  2) 광고 시청 완료 콜백에서 아래 두 줄을 실행하면 09~10번이 열립니다.
+         *     PLAN_CONFIG.isAdUnlocked = true; refreshResultLocks();
          *
          * [결제 붙이는 방법]
          *  1) PLAN_CONFIG.checkoutHandler 에 결제 모듈 함수를 꽂습니다.
@@ -494,13 +502,19 @@
          *     PLAN_CONFIG.isPaidUser = true; refreshResultLocks();
          *  3) 서버 검증이 필요한 단계로 가면 isPaidUser 를 영수증 검증 결과로 채우고,
          *     requestUnlockCheckout() 안에서 검증 API를 호출하도록 바꾸면 됩니다.
+         *
+         * 지금은 웹 버전이라 adRewardHandler · checkoutHandler 가 모두 null 입니다.
+         * 따라서 두 버튼을 누르면 '준비 중' 안내 토스트만 뜨고 결제·광고는 일어나지 않습니다.
          * ============================================================================
          */
         const PLAN_CONFIG = {
             freeLimitPerCategory: 8,
+            adBonusPerCategory: 2, // 보상형 광고 시청 시 카테고리당 추가 공개 문장 수 (총 10문장 공개, 필요 시 3~4로 조절 가능)
             totalPerCategory: 20,
+            isAdUnlocked: false,
             isPaidUser: false,
             paidPlanName: '정밀 리포트 (카테고리당 20문장)',
+            adRewardHandler: null,
             checkoutHandler: null
         };
 
@@ -508,8 +522,30 @@
             return Boolean(PLAN_CONFIG.isPaidUser);
         }
 
+        function isAdBonusUnlocked() {
+            return Boolean(PLAN_CONFIG.isAdUnlocked || PLAN_CONFIG.isPaidUser);
+        }
+
         function getFreeLimit() {
-            return Math.max(0, Math.min(PLAN_CONFIG.freeLimitPerCategory, PLAN_CONFIG.totalPerCategory));
+            const base = Math.max(0, PLAN_CONFIG.freeLimitPerCategory);
+            const bonus = PLAN_CONFIG.isAdUnlocked ? Math.max(0, PLAN_CONFIG.adBonusPerCategory) : 0;
+            return Math.min(base + bonus, PLAN_CONFIG.totalPerCategory);
+        }
+
+        function requestAdUnlock(resultCode) {
+            if (isAdBonusUnlocked()) {
+                showToast('이미 보상형 광고 혜택이 적용되어 있습니다.');
+                return;
+            }
+            if (typeof PLAN_CONFIG.adRewardHandler === 'function') {
+                try {
+                    PLAN_CONFIG.adRewardHandler(resultCode);
+                    return;
+                } catch (err) {
+                    console.error('[uru] adRewardHandler 실행 실패:', err);
+                }
+            }
+            showToast('보상형 광고 혜택은 아직 준비 중입니다. 열리면 바로 안내드릴게요.');
         }
 
         function requestUnlockCheckout(resultCode) {
@@ -521,7 +557,7 @@
                     console.error('[uru] checkoutHandler 실행 실패:', err);
                 }
             }
-            showToast('정식 유료 리포트 결제 기능은 준비 중입니다. 현재는 무료 버전(각 ' + getFreeLimit() + '문장)으로 제공됩니다.');
+            showToast('정식 유료 리포트 결제 기능은 준비 중입니다. 현재는 ' + getFreeLimit() + '문장까지 공개됩니다.');
         }
 
         /**
@@ -1238,9 +1274,10 @@
         }
 
         /**
-         * 문장 리스트 렌더링
-         * - 유료(해금) 상태: 01~20 전부 노출
-         * - 무료 상태: 01~08은 그대로, 09~11은 블러 미리보기, 그 아래 잠금 카드
+         * 문장 리스트 렌더링 (3단계 잠금)
+         * - 유료(해금) 상태   : 01~20 전부 노출
+         * - 광고 해제 상태   : 01~10 노출, 11~13은 블러 미리보기, 그 아래 잠금 카드(유료 버튼만)
+         * - 기본 무료 상태   : 01~08 노출, 09~11은 블러 미리보기, 그 아래 잠금 카드(광고 버튼 + 유료 버튼)
          */
         function renderSentenceList(elementId, category, colorTheme) {
             const listEl = document.getElementById(elementId);
@@ -1255,12 +1292,15 @@
             const badgeClass = badgeColors[colorTheme] || badgeColors.indigo;
 
             const unlocked = isResultUnlocked();
-            const freeLimit = getFreeLimit();
+            const visibleLimit = getFreeLimit();
             const total = PLAN_CONFIG.totalPerCategory;
-            const free = category.free || [];
-            const locked = category.locked || [];
-            const previewCount = unlocked ? 0 : Math.min(3, locked.length);
+            const allSentences = [...(category.free || []), ...(category.locked || [])];
+            const visible = unlocked ? allSentences : allSentences.slice(0, visibleLimit);
+            const remaining = unlocked ? [] : allSentences.slice(visibleLimit);
+            const previewCount = unlocked ? 0 : Math.min(3, remaining.length);
             const resultCode = renderedResult ? renderedResult.code : '';
+            const adBonus = Math.max(0, PLAN_CONFIG.adBonusPerCategory);
+            const adUnlocked = isAdBonusUnlocked();
 
             const itemHtml = (sentence, number, extraClass) => `
                 <li class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 transition border border-slate-100/80 ${extraClass || ''}">
@@ -1274,36 +1314,40 @@
             let html = '';
 
             if (unlocked) {
-                [...free, ...locked].forEach((sentence, idx) => {
+                allSentences.forEach((sentence, idx) => {
                     html += itemHtml(sentence, idx + 1, '');
                 });
             } else {
-                free.forEach((sentence, idx) => {
+                visible.forEach((sentence, idx) => {
                     html += itemHtml(sentence, idx + 1, '');
                 });
 
-                // 09~11: 실제 생성된 문장을 흐릿하게 비치는 미리보기로 배치
-                locked.slice(0, previewCount).forEach((sentence, idx) => {
+                // 다음 3문장은 실제 생성된 문장의 흐린 미리보기로 배치
+                remaining.slice(0, previewCount).forEach((sentence, idx) => {
                     html += `
                         <li class="blur-[4px] select-none pointer-events-none opacity-60 flex items-start gap-3 p-3 rounded-2xl bg-slate-50/70 border border-slate-100/80" aria-hidden="true">
                             <span class="w-6 h-6 rounded-lg ${badgeClass} border text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
-                                ${String(freeLimit + idx + 1).padStart(2, '0')}
+                                ${String(visibleLimit + idx + 1).padStart(2, '0')}
                             </span>
                             <span class="font-medium text-slate-700">${sentence}</span>
                         </li>
                     `;
                 });
 
-                const hiddenCount = Math.max(0, total - freeLimit);
+                const hiddenCount = Math.max(0, total - visibleLimit);
+                const adBtnHtml = !adUnlocked && adBonus > 0
+                    ? `<button onclick="requestAdUnlock('${resultCode}')" class="mt-3 w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition active:scale-98">🎬 광고 보고 +${adBonus}문장 더 보기 (준비 중)</button>`
+                    : '';
                 html += `
                     <li class="list-none mt-2 p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60">
                         <p class="text-xs font-extrabold text-slate-600">🔒 나머지 ${hiddenCount}가지 정밀 해부가 잠겨 있습니다 · 유료 리포트 준비 중</p>
                         <p class="text-[11px] font-medium text-slate-400 mt-1 leading-relaxed">
-                            ${String(freeLimit + 1).padStart(2, '0')}~${String(freeLimit + previewCount).padStart(2, '0')}번은 실제 생성된 문장의 흐린 미리보기이고,
-                            ${String(freeLimit + previewCount + 1).padStart(2, '0')}번부터 ${String(total).padStart(2, '0')}번까지는 결제 후 열립니다.
+                            ${String(visibleLimit + 1).padStart(2, '0')}~${String(visibleLimit + previewCount).padStart(2, '0')}번은 실제 생성된 문장의 흐린 미리보기이고,
+                            ${String(visibleLimit + previewCount + 1).padStart(2, '0')}번부터 ${String(total).padStart(2, '0')}번까지는 결제 후 열립니다.
                         </p>
-                        <button onclick="requestUnlockCheckout('${resultCode}')" class="mt-3 w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition active:scale-98">
-                            전체 ${total}문장 잠금 해제 (준비 중)
+                        ${adBtnHtml}
+                        <button onclick="requestUnlockCheckout('${resultCode}')" class="mt-2 w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition active:scale-98">
+                            🔓 나머지 ${hiddenCount}문장 전체 잠금 해제 (1,980원 · 준비 중)
                         </button>
                     </li>
                 `;
@@ -1433,6 +1477,8 @@
         window.URU = {
             plan: PLAN_CONFIG,
             isResultUnlocked,
+            isAdBonusUnlocked,
+            requestAdUnlock,
             requestUnlockCheckout,
             refresh: refreshResultLocks,
             renderResultPage,
