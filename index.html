@@ -349,10 +349,10 @@
     </main>
 
     <!-- 토스트 알림창 (alert 대체용) -->
-    <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+    <div id="toast-box" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
         <div class="bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap">
             <span class="text-emerald-400">✓</span>
-            <span id="toast-message">결과 링크가 클립보드에 복사되었습니다!</span>
+            <span id="toast-message"></span>
         </div>
     </div>
 
@@ -666,7 +666,7 @@
                     "평소에는 죽은 듯이 느긋하시다가, 본인이 꽂힌 주제에서는 미친 것처럼 밤을 새워 파십니다. 그 몰입이 시작되면 단기간에 전문가 수준까지 올라가십니다."
                 ],
                 "weaknesses": [
-                    "머릿속에서는 이미 열 번 실행해 보셨기 때문에, 현실에서는 손가락 하나 안 까딱하십니다. 그 미친 자신감이 결과물로 이어진 적이 몇 번이나 됩니까.",
+                    "머릿속에서는 이미 열 번 실행해 보셨기 때문에, 현실에서는 손가락 하나 안 까딱하십니다. 그 미친 자신감이 결과물로 이어진 적이 몇 번이나 됩니까. '머릿속에서는 다 했다'는 그 말은 본인한테만 통하는 헛소리입니다.",
                     "상대가 위로를 원하는 순간에도 팩트와 논리 오류부터 집어냅니다. 분위기 파악 못 한다는 소리를 들어도 전혀 안 고치십니다.",
                     "관심 있는 일에는 밤을 새우고, 의무적인 일에는 시체처럼 무기력해지십니다. 그 온도 차가 너무 지독해서 주변 사람들이 당신을 종잡지 못합니다.",
                     "지적 우월감에 은근히 취해 계십니다. 논리가 부족한 사람의 말을 속으로 비웃으면서, 정작 본인은 아무것도 세상에 내놓지 않으십니다.",
