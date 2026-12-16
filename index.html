@@ -208,7 +208,7 @@
 
     <!-- 상단 헤더 -->
     <header class="w-full max-w-2xl px-5 py-3.5 flex items-center justify-between gap-3 bg-white/85 backdrop-blur-md sticky top-0 z-30 border-b border-slate-100">
-        <button onclick="resetApp()" class="flex items-center gap-2 text-left focus:outline-none group min-w-0">
+        <button onclick="handleBrandTap()" class="flex items-center gap-2 text-left focus:outline-none group min-w-0" aria-label="유루 홈">
             <span class="brand-mark w-8 h-8 rounded-xl text-white font-extrabold flex items-center justify-center text-sm shrink-0 transition">u</span>
             <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
@@ -512,7 +512,7 @@
                 <strong class="text-slate-500">비의료·비진단 고지</strong> — 본 테스트는 TCI 기질 모델과 MBTI 인지 유형을 바탕으로 재구성된 엔터테인먼트 콘텐츠이며, 의학적·임상심리학적 진단이나 전문 상담을 대체하지 않습니다. 결과는 재미와 자기 성찰을 위한 참고 자료로만 활용하시기 바랍니다.
             </p>
             <p>
-                <strong class="text-slate-500">데이터 처리 안내</strong> — 별도의 서버에 개인정보나 검사 응답을 저장·수집하지 않으며, 모든 결과는 사용자 기기(브라우저) 내에서만 처리됩니다. 공유 링크의 결과 코드(#MBTI-TCI)는 주소창에만 표시됩니다.
+                <strong class="text-slate-500">데이터 처리 안내</strong> — 별도의 서버에 개인정보나 검사 응답을 저장·수집하지 않으며, 모든 결과는 사용자 기기(브라우저) 내에서만 처리됩니다. 공유 링크에는 MBTI·TCI 결과가 그대로 드러나지 않도록 난독화된 결과 토큰(?r=...)만 포함됩니다.
             </p>
             <p>
                 <strong class="text-slate-500">유료 리포트 안내</strong> — 현재는 무료 버전(카테고리당 8문장)만 제공되며, 유료 결제 기능은 준비 중입니다. 결제가 열리면 환불·청약철회 규정을 함께 고지합니다.
@@ -533,6 +533,89 @@
             © 2026 uru (you are you). All rights reserved.
         </p>
     </footer>
+
+    <!-- 숨은 관리자 인증 모달 (상단 로고 5연속 탭 시에만 표시) -->
+    <div id="admin-auth-modal" class="hidden fixed inset-0 items-center justify-center bg-slate-900/60 px-5" style="z-index:60" role="dialog" aria-modal="true" aria-labelledby="admin-auth-title">
+        <div class="w-full max-w-xs rounded-3xl bg-white p-5 shadow-2xl border border-slate-100">
+            <p class="text-[10px] font-extrabold tracking-[0.18em] text-indigo-500">ADMIN</p>
+            <h2 id="admin-auth-title" class="mt-1 text-base font-extrabold text-slate-900">관리자 인증</h2>
+            <p class="mt-1 text-[11px] font-medium text-slate-500">관리자 키워드를 입력해 주십시오.</p>
+            <input id="admin-auth-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="키워드" class="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-indigo-400">
+            <p id="admin-auth-error" class="hidden mt-2 text-[11px] font-bold text-rose-500">키워드가 일치하지 않습니다.</p>
+            <div class="mt-4 flex gap-2">
+                <button type="button" onclick="closeAdminAuthModal()" class="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-500">취소</button>
+                <button type="button" onclick="submitAdminAuth()" class="flex-1 rounded-xl bg-slate-900 py-2.5 text-xs font-extrabold text-white">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 숨은 관리자 패널 (키워드 인증 후에만 표시 — 일반 UI에는 노출되지 않음) -->
+    <div id="admin-panel" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md max-h-[72vh] overflow-y-auto rounded-2xl border border-indigo-200 bg-white/95 backdrop-blur shadow-2xl p-4" style="z-index:45" role="dialog" aria-label="관리자 패널">
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="min-w-0">
+                <p class="text-[10px] font-extrabold tracking-[0.18em] text-indigo-500">ADMIN MODE</p>
+                <p id="admin-current-status" class="text-[11px] font-bold text-slate-500 truncate">현재 조합: -</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="adminLogout()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-extrabold text-slate-500">로그아웃</button>
+                <button type="button" onclick="closeAdminPanel()" class="rounded-lg bg-slate-900 px-2.5 py-1.5 text-[10px] font-extrabold text-white">닫기</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+            <label class="block">
+                <span class="block text-[10px] font-extrabold text-slate-500 mb-1">MBTI (16종)</span>
+                <select id="admin-mbti-select" onchange="adminApplySelection()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-extrabold text-slate-800">
+                    <option value="INTJ">INTJ</option>
+                    <option value="INTP">INTP</option>
+                    <option value="ENTJ">ENTJ</option>
+                    <option value="ENTP">ENTP</option>
+                    <option value="INFJ">INFJ</option>
+                    <option value="INFP">INFP</option>
+                    <option value="ENFJ">ENFJ</option>
+                    <option value="ENFP">ENFP</option>
+                    <option value="ISTJ">ISTJ</option>
+                    <option value="ISFJ">ISFJ</option>
+                    <option value="ESTJ">ESTJ</option>
+                    <option value="ESFJ">ESFJ</option>
+                    <option value="ISTP">ISTP</option>
+                    <option value="ISFP">ISFP</option>
+                    <option value="ESTP">ESTP</option>
+                    <option value="ESFP">ESFP</option>
+                </select>
+            </label>
+            <div>
+                <span class="block text-[10px] font-extrabold text-slate-500 mb-1">TCI 기질 (H/L)</span>
+                <div class="grid grid-cols-4 gap-1">
+                    <select id="admin-tci-ns" onchange="adminApplySelection()" aria-label="자극추구 NS" class="rounded-lg border border-slate-200 bg-slate-50 px-1 py-2 text-[10px] font-extrabold text-slate-800">
+                        <option value="H">NS·H</option>
+                        <option value="L">NS·L</option>
+                    </select>
+                    <select id="admin-tci-ha" onchange="adminApplySelection()" aria-label="위험회피 HA" class="rounded-lg border border-slate-200 bg-slate-50 px-1 py-2 text-[10px] font-extrabold text-slate-800">
+                        <option value="H">HA·H</option>
+                        <option value="L">HA·L</option>
+                    </select>
+                    <select id="admin-tci-rd" onchange="adminApplySelection()" aria-label="사회적민감성 RD" class="rounded-lg border border-slate-200 bg-slate-50 px-1 py-2 text-[10px] font-extrabold text-slate-800">
+                        <option value="H">RD·H</option>
+                        <option value="L">RD·L</option>
+                    </select>
+                    <select id="admin-tci-ps" onchange="adminApplySelection()" aria-label="인내력 PS" class="rounded-lg border border-slate-200 bg-slate-50 px-1 py-2 text-[10px] font-extrabold text-slate-800">
+                        <option value="H">PS·H</option>
+                        <option value="L">PS·L</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-3 space-y-2">
+            <label class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <span class="text-[11px] font-extrabold text-slate-700">유료 기능 즉시 해제 (20문장 전체)</span>
+                <input id="admin-paid-toggle" type="checkbox" onchange="adminTogglePaid(this.checked)" class="h-4 w-4 accent-indigo-600">
+            </label>
+            <button type="button" onclick="adminResetUserState()" class="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-[11px] font-extrabold text-rose-600">일반 사용자 상태 초기화 (잠금 복원)</button>
+            <p class="text-[10px] font-medium text-slate-400 leading-relaxed">조합을 바꾸면 해당 결과 페이지로 바로 이동합니다. 변경 내용은 관리자 세션에만 유지됩니다.</p>
+        </div>
+    </div>
 
     <script>
         /**
@@ -1275,6 +1358,8 @@ const TYPE_FRAMES = {
         let renderedResult = null;
         // 로딩 연출 중 해시가 바뀌어도 결과 화면이 먼저 튀어나오지 않도록 막는 장치
         let pendingResultCode = null;
+        // 토스 미니앱 진입 스킴(Environment.initialURL) — ?r= 파라미터가 웹뷰 주소에 없을 때의 폴백
+        let tossInitialUrl = '';
 
         const PLAN_CARDS = [
             { key: 'strengths', tabId: 'tab-strengths', badgeId: 'badge-strengths', icon: '✨', name: '장점' },
@@ -1321,13 +1406,16 @@ const TYPE_FRAMES = {
         }
 
         /**
-         * URL 해시만 지우기 (뒤로가기 기록은 남기지 않음)
+         * 주소창에서 결과 상태(?r= · queryParams · 해시)를 지웁니다. (뒤로가기 기록은 남기지 않음)
+         * ?r= 외의 다른 쿼리 파라미터(예: 토스 _deploymentId)는 그대로 유지합니다.
          */
         function clearResultHash() {
+            const basePath = window.location.pathname || '/';
+            const cleanSearch = stripResultParamsFromSearch(window.location.search || '');
             try {
-                history.replaceState(null, '', window.location.pathname + window.location.search);
+                history.replaceState(null, '', basePath + cleanSearch);
             } catch (err) {
-                window.location.hash = '';
+                try { window.location.hash = ''; } catch (err2) {}
             }
         }
 
@@ -1532,33 +1620,288 @@ const TYPE_FRAMES = {
         }
 
         /**
-         * 결과 해시를 URL에 기록 (replaceState 실패 시 location.hash 로 대체)
+         * ============================================================================
+         * 5-1. 결과 코드 난독화 토큰 (URL 스포일러 방지)
+         * ----------------------------------------------------------------------------
+         * 결과 코드 'ESTJ-HHHH' (MBTI 16 × TCI 16 = 256조합)를 5자리 영소문자+숫자
+         * 토큰으로 1:1 가역 변환합니다. 주소창과 공유 링크에는 토큰만 노출되므로
+         * 링크만 보고는 클릭 전에 MBTI·TCI 결과를 알 수 없습니다.
+         *
+         *   index (0~255) = MBTI 순번 × 16 + TCI 비트(NS·HA·RD·PS, H=1 / L=0)
+         *   value = (index × A + B) mod 36^5  →  base36 5자리 토큰
+         *
+         * 36^5 = 60,466,176 과 A 가 서로소이므로 이 변환은 0~36^5-1 전체에서
+         * 일대일 대응(가역)이고, 연속한 조합의 토큰도 5자리가 모두 달라집니다.
+         * ============================================================================
+         */
+        const RESULT_TOKEN_MBTI_ORDER = [
+            'INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP',
+            'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'
+        ];
+        const RESULT_TOKEN_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
+        const RESULT_TOKEN_LENGTH = 5;
+        const RESULT_TOKEN_MODULUS = 60466176; // 36^5
+        const RESULT_TOKEN_MULT_A = 50456999;   // gcd(A, 36^5) = 1
+        const RESULT_TOKEN_ADD_B = 58287617;
+        const RESULT_TOKEN_MULT_A_INV = 27578903; // A^-1 mod 36^5
+
+        function buildParsedResult(mbti, tci, code) {
+            if (!mbti || !tci || !code) return null;
+            const loadedTypes = (typeof MBTI_CORES === 'object' && MBTI_CORES) ? Object.keys(MBTI_CORES) : [];
+            if (loadedTypes.length > 0 && !MBTI_CORES[mbti]) return null;
+            return {
+                mbti: mbti,
+                code: code,
+                tci: { NS: tci.NS, HA: tci.HA, RD: tci.RD, PS: tci.PS }
+            };
+        }
+
+        function resultTokenBase36(value) {
+            let v = Math.floor(value);
+            let out = '';
+            for (let i = 0; i < RESULT_TOKEN_LENGTH; i++) {
+                out = RESULT_TOKEN_ALPHABET.charAt(v % 36) + out;
+                v = Math.floor(v / 36);
+            }
+            return out;
+        }
+
+        /**
+         * 결과 코드('ESTJ-HHHH') → 5자리 토큰 (순수 함수)
+         */
+        function encodeResultToken(code) {
+            if (typeof code !== 'string') return null;
+            const raw = code.replace(/\s+/g, '').toUpperCase();
+            const match = /^([EI][SN][TF][JP])-([HL]{4})$/.exec(raw);
+            if (!match) return null;
+            const mbtiIndex = RESULT_TOKEN_MBTI_ORDER.indexOf(match[1]);
+            if (mbtiIndex < 0) return null;
+            const bits = match[2];
+            const tciIndex =
+                (bits.charAt(0) === 'H' ? 8 : 0) +
+                (bits.charAt(1) === 'H' ? 4 : 0) +
+                (bits.charAt(2) === 'H' ? 2 : 0) +
+                (bits.charAt(3) === 'H' ? 1 : 0);
+            const index = mbtiIndex * 16 + tciIndex;
+            const value = (index * RESULT_TOKEN_MULT_A + RESULT_TOKEN_ADD_B) % RESULT_TOKEN_MODULUS;
+            return resultTokenBase36(value);
+        }
+
+        /**
+         * 5자리 토큰 → 결과 코드/조합 (순수 함수, 잘못된 토큰이면 null)
+         */
+        function decodeResultToken(token) {
+            if (typeof token !== 'string') return null;
+            const normalized = token.trim().toLowerCase();
+            if (!/^[0-9a-z]{5}$/.test(normalized)) return null;
+            let value = 0;
+            for (let i = 0; i < normalized.length; i++) {
+                const digit = RESULT_TOKEN_ALPHABET.indexOf(normalized.charAt(i));
+                if (digit < 0) return null;
+                value = value * 36 + digit;
+            }
+            if (value >= RESULT_TOKEN_MODULUS) return null;
+            let delta = (value - RESULT_TOKEN_ADD_B) % RESULT_TOKEN_MODULUS;
+            if (delta < 0) delta += RESULT_TOKEN_MODULUS;
+            const index = (delta * RESULT_TOKEN_MULT_A_INV) % RESULT_TOKEN_MODULUS;
+            if (index < 0 || index > 255 || Math.floor(index) !== index) return null;
+            const mbti = RESULT_TOKEN_MBTI_ORDER[Math.floor(index / 16)];
+            const tciBits = index % 16;
+            const tci = {
+                NS: (tciBits & 8) ? 'H' : 'L',
+                HA: (tciBits & 4) ? 'H' : 'L',
+                RD: (tciBits & 2) ? 'H' : 'L',
+                PS: (tciBits & 1) ? 'H' : 'L'
+            };
+            const code = mbti + '-' + tci.NS + tci.HA + tci.RD + tci.PS;
+            return buildParsedResult(mbti, tci, code);
+        }
+
+        /**
+         * 기존 공개 링크 형식(#ESTJ-HHHH) 하위 호환 파서
+         */
+        function parseLegacyResultCode(raw) {
+            const normalized = String(raw == null ? '' : raw).trim().toUpperCase();
+            if (!/^[EI][SN][TF][JP]-[HL]{4}$/.test(normalized)) return null;
+            const mbti = normalized.slice(0, 4);
+            const bits = normalized.slice(5);
+            return buildParsedResult(mbti, { NS: bits.charAt(0), HA: bits.charAt(1), RD: bits.charAt(2), PS: bits.charAt(3) }, normalized);
+        }
+
+        function safeDecodeQueryComponent(value) {
+            const text = String(value == null ? '' : value);
+            try {
+                return decodeURIComponent(text.replace(/\+/g, ' '));
+            } catch (err) {
+                return text;
+            }
+        }
+
+        function parseQueryStringToParams(query) {
+            const params = {};
+            if (!query) return params;
+            let text = String(query);
+            const hashAt = text.indexOf('#');
+            if (hashAt >= 0) text = text.slice(0, hashAt);
+            if (text.charAt(0) === '?') text = text.slice(1);
+            if (!text) return params;
+            const pairs = text.split('&');
+            for (let i = 0; i < pairs.length; i++) {
+                const pair = pairs[i];
+                if (!pair) continue;
+                const eq = pair.indexOf('=');
+                const key = safeDecodeQueryComponent(eq >= 0 ? pair.slice(0, eq) : pair);
+                const val = eq >= 0 ? safeDecodeQueryComponent(pair.slice(eq + 1)) : '';
+                if (key && !Object.prototype.hasOwnProperty.call(params, key)) params[key] = val;
+            }
+            return params;
+        }
+
+        /**
+         * 토스 딥링크가 ?queryParams=<URL-encoded JSON> 형태로 넘어오는 경우까지 방어적으로 해석합니다.
+         */
+        function parseQueryParamsObject(value) {
+            let current = value;
+            for (let depth = 0; depth < 3 && typeof current === 'string'; depth++) {
+                const trimmed = current.trim();
+                if (!trimmed) return null;
+                let parsed = null;
+                try { parsed = JSON.parse(trimmed); } catch (err) { parsed = null; }
+                if (parsed && typeof parsed === 'object') return parsed;
+                if (typeof parsed === 'string') { current = parsed; continue; }
+                const decoded = safeDecodeQueryComponent(trimmed);
+                if (decoded === trimmed) return null;
+                current = decoded;
+            }
+            return null;
+        }
+
+        function extractResultTokenFromQueryParamsValue(value) {
+            let obj = parseQueryParamsObject(value);
+            for (let depth = 0; depth < 3 && obj; depth++) {
+                if (typeof obj.r === 'string' && obj.r) return obj.r;
+                if (typeof obj.queryParams === 'string') {
+                    obj = parseQueryParamsObject(obj.queryParams);
+                    continue;
+                }
+                if (obj.queryParams && typeof obj.queryParams === 'object') { obj = obj.queryParams; continue; }
+                break;
+            }
+            return '';
+        }
+
+        function parseResultFromParams(params) {
+            if (!params || typeof params !== 'object') return null;
+            const rawR = typeof params.r === 'string' ? params.r : '';
+            if (rawR) {
+                const parsedR = decodeResultToken(rawR) || decodeResultToken(safeDecodeQueryComponent(rawR)) || parseLegacyResultCode(rawR);
+                if (parsedR) return parsedR;
+            }
+            if (typeof params.queryParams === 'string' && params.queryParams) {
+                const nestedR = extractResultTokenFromQueryParamsValue(params.queryParams);
+                if (nestedR) {
+                    const parsedNested = decodeResultToken(nestedR) || decodeResultToken(safeDecodeQueryComponent(nestedR)) || parseLegacyResultCode(nestedR);
+                    if (parsedNested) return parsedNested;
+                }
+            }
+            return null;
+        }
+
+        function parseResultFromQueryString(query) {
+            return parseResultFromParams(parseQueryStringToParams(query));
+        }
+
+        function parseResultFromHashFragment(fragment) {
+            let frag = String(fragment == null ? '' : fragment);
+            if (frag.charAt(0) === '#') frag = frag.slice(1);
+            frag = frag.trim();
+            if (!frag) return null;
+            if (frag.indexOf('?') >= 0 || frag.indexOf('r=') >= 0 || frag.indexOf('queryParams=') >= 0) {
+                const qAt = frag.indexOf('?');
+                const queryPart = qAt >= 0 ? frag.slice(qAt + 1) : frag;
+                const fromQuery = parseResultFromQueryString(queryPart);
+                if (fromQuery) return fromQuery;
+            }
+            const fromToken = decodeResultToken(frag);
+            if (fromToken) return fromToken;
+            return parseLegacyResultCode(frag);
+        }
+
+        function parseResultFromUrlString(url) {
+            if (!url || typeof url !== 'string') return null;
+            const text = url.trim();
+            if (!text) return null;
+            const qAt = text.indexOf('?');
+            if (qAt >= 0) {
+                const params = parseQueryStringToParams(text.slice(qAt + 1));
+                const parsed = parseResultFromParams(params);
+                if (parsed) return parsed;
+                if (params.redirect && params.redirect !== text) {
+                    const inner = parseResultFromUrlString(params.redirect);
+                    if (inner) return inner;
+                }
+            }
+            const hAt = text.indexOf('#');
+            if (hAt >= 0) {
+                const fromHash = parseResultFromHashFragment(text.slice(hAt));
+                if (fromHash) return fromHash;
+            }
+            return null;
+        }
+
+        /**
+         * 검색어(?a=1&r=...)에서 결과 관련 키(r · queryParams)만 제거하고 나머지 키는 유지합니다.
+         */
+        function stripResultParamsFromSearch(search) {
+            if (!search) return '';
+            let text = String(search);
+            if (text.charAt(0) === '?') text = text.slice(1);
+            if (!text) return '';
+            const kept = [];
+            const pairs = text.split('&');
+            for (let i = 0; i < pairs.length; i++) {
+                const pair = pairs[i];
+                if (!pair) continue;
+                const eq = pair.indexOf('=');
+                const key = safeDecodeQueryComponent(eq >= 0 ? pair.slice(0, eq) : pair);
+                if (key === 'r' || key === 'queryParams') continue;
+                kept.push(pair);
+            }
+            return kept.length ? '?' + kept.join('&') : '';
+        }
+
+        /**
+         * 결과를 URL(?r=<토큰>)에 기록합니다. (replaceState 실패 시 해시로 대체)
+         * 기존 r · queryParams · 해시는 제거해 하나의 결과 상태만 남깁니다.
          */
         function setShareHash(code) {
-            const target = `#${code}`;
-            if (window.location.hash === target) return;
+            const token = encodeResultToken(code);
+            if (!token) return;
+            const basePath = window.location.pathname || '/';
+            const cleanSearch = stripResultParamsFromSearch(window.location.search || '');
+            const nextSearch = cleanSearch ? cleanSearch + '&r=' + token : '?r=' + token;
+            if (window.location.search === nextSearch && !window.location.hash) return;
             try {
-                history.replaceState(null, '', target);
+                history.replaceState(null, '', basePath + nextSearch);
             } catch (err) {
-                window.location.hash = code;
+                window.location.hash = token;
             }
         }
 
         /**
-         * 주소창 해시에서 결과 코드를 해석 (#INTJ-HHLH 형태만 인정)
+         * 주소창(쿼리 ?r= · queryParams · 해시 토큰 · 기존 #INTJ-HHLH · 토스 진입 스킴)에서
+         * 결과를 해석합니다. 반환 형태: { mbti, code, tci } 또는 null
          */
         function parseResultHash() {
-            const raw = window.location.hash.replace('#', '').trim().toUpperCase();
-            if (!/^[EI][SN][TF][JP]-[HL]{4}$/.test(raw)) return null;
-            const parts = raw.split('-');
-            const mbtiPart = parts[0];
-            const tciPart = parts[1];
-            if (!MBTI_CORES[mbtiPart]) return null;
-            return {
-                mbti: mbtiPart,
-                code: raw,
-                tci: { NS: tciPart[0], HA: tciPart[1], RD: tciPart[2], PS: tciPart[3] }
-            };
+            const fromSearch = parseResultFromQueryString(window.location.search || '');
+            if (fromSearch) return fromSearch;
+            const fromHash = parseResultFromHashFragment(window.location.hash || '');
+            if (fromHash) return fromHash;
+            if (tossInitialUrl) {
+                const fromInitial = parseResultFromUrlString(tossInitialUrl);
+                if (fromInitial) return fromInitial;
+            }
+            return null;
         }
 
         /**
@@ -1873,28 +2216,125 @@ const TYPE_FRAMES = {
         }
 
         /**
-         * 공유하기: 결과 링크를 클립보드에 복사
-         * 1) navigator.clipboard.writeText 우선 시도
-         * 2) 미지원/권한 거부/비보안 컨텍스트에서는 execCommand('copy') 로 대체
+         * 현재 결과의 난독화 공유 토큰 (없으면 null)
          */
-        async function copyShareLink() {
-            const shareUrl = window.location.href;
+        function getCurrentShareToken() {
+            if (renderedResult && renderedResult.code) {
+                return encodeResultToken(renderedResult.code);
+            }
+            const parsed = parseResultHash();
+            return parsed ? encodeResultToken(parsed.code) : null;
+        }
 
+        /**
+         * 일반 웹 브라우저 공유 URL: window.location.origin + pathname + '?r=' + 토큰
+         */
+        function buildWebShareUrl(token) {
+            const loc = window.location || {};
+            let origin = loc.origin;
+            if (!origin || origin === 'null') {
+                const match = /^[a-z][a-z0-9+.-]*:\/\/[^/]+/i.exec(loc.href || '');
+                origin = match ? match[0] : '';
+            }
+            const pathname = loc.pathname || '/';
+            return origin + pathname + '?r=' + encodeURIComponent(token);
+        }
+
+        /**
+         * 텍스트를 클립보드에 복사 (navigator.clipboard 우선 → execCommand 폴백)
+         */
+        function copyTextToClipboard(text) {
             if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
                 try {
-                    await navigator.clipboard.writeText(shareUrl);
-                    showToast('결과 페이지 링크가 클립보드에 복사되었습니다!');
+                    return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopyText(text));
+                } catch (err) {
+                    // 아래 레거시 경로로 이어서 시도
+                }
+            }
+            return Promise.resolve(legacyCopyText(text));
+        }
+
+        /**
+         * 일반 웹 공유 링크를 클립보드에 복사
+         * (클립보드 API 가 없으면 await 없이 동기적으로 legacyCopyText 실행)
+         */
+        function copyWebShareLink(token) {
+            const shareUrl = buildWebShareUrl(token);
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                try {
+                    navigator.clipboard.writeText(shareUrl).then(() => {
+                        showToast('결과 페이지 링크가 클립보드에 복사되었습니다!');
+                    }).catch(() => {
+                        if (legacyCopyText(shareUrl)) {
+                            showToast('결과 페이지 링크가 클립보드에 복사되었습니다!');
+                        } else {
+                            showToast('링크 복사에 실패했습니다. 주소창의 URL을 직접 복사해 주세요.');
+                        }
+                    });
                     return;
                 } catch (err) {
                     // 아래 레거시 경로로 이어서 시도
                 }
             }
-
             if (legacyCopyText(shareUrl)) {
                 showToast('결과 페이지 링크가 클립보드에 복사되었습니다!');
             } else {
                 showToast('링크 복사에 실패했습니다. 주소창의 URL을 직접 복사해 주세요.');
             }
+        }
+
+        /**
+         * 공유하기
+         *  - 토스 미니앱: URU.shareHandler(Share.createLink + Share.sendMessage)가 등록되어 있으면
+         *    intoss://uru-roast?r=<토큰> 공식 공유 링크를 만들어 네이티브 공유 시트로 전달합니다.
+         *    공유 시트 호출에 실패하면 링크를 클립보드에 복사합니다.
+         *  - 일반 브라우저(SDK 없음): origin + pathname + '?r=<토큰>' 링크를 클립보드에 복사합니다.
+         */
+        function copyShareLink() {
+            const token = getCurrentShareToken();
+            if (!token) {
+                showToast('먼저 검사를 완료해 주세요.');
+                return;
+            }
+
+            const shareHandler = (window.URU && typeof window.URU.shareHandler === 'function')
+                ? window.URU.shareHandler
+                : null;
+
+            if (shareHandler) {
+                let outcomePromise = null;
+                try {
+                    outcomePromise = shareHandler({
+                        token: token,
+                        resultCode: renderedResult ? renderedResult.code : ''
+                    });
+                } catch (err) {
+                    console.warn('[uru] 토스 공유 링크 생성 실패:', err);
+                    outcomePromise = null;
+                }
+                if (outcomePromise && typeof outcomePromise.then === 'function') {
+                    outcomePromise.then(outcome => {
+                        if (outcome && outcome.link) {
+                            if (outcome.shared) {
+                                showToast('토스 공유 창을 열었습니다.');
+                                return;
+                            }
+                            copyTextToClipboard(outcome.link).then(ok => {
+                                if (ok) showToast('공유 링크가 클립보드에 복사되었습니다!');
+                                else showToast('공유 링크: ' + outcome.link);
+                            });
+                            return;
+                        }
+                        copyWebShareLink(token);
+                    }).catch(err => {
+                        console.warn('[uru] 토스 공유 처리 실패 — 웹 공유로 대체:', err);
+                        copyWebShareLink(token);
+                    });
+                    return;
+                }
+            }
+
+            copyWebShareLink(token);
         }
 
         /**
@@ -1951,22 +2391,358 @@ const TYPE_FRAMES = {
         }
 
         /**
-         * 해시(#INTJ-HHLH 형태)가 있으면 해당 결과 화면을 복원합니다.
-         * 문장 데이터가 준비된 뒤에만 호출됩니다(withContent 경유).
+         * ============================================================================
+         * 7. 숨은 관리자 모드 (심사·검수·QA 전용 — 일반 UI에는 노출되지 않음)
+         * ----------------------------------------------------------------------------
+         * - 진입: 상단 헤더 로고(유루 타이틀 영역)를 4초 안에 5번 연속 탭
+         * - 인증: 관리자 키워드의 SHA-256 해시값만 코드에 보관하고 Web Crypto 로 비교
+         *         (crypto.subtle 미지원 HTTP 환경에서는 순수 JS SHA-256 폴백)
+         * - 인증 성공 시 sessionStorage 로 세션 유지, 플로팅 관리자 패널 표시
+         *   1) MBTI 16 × TCI 4기질(H/L) = 256조합 선택 → 즉시 renderResultPage()
+         *   2) 유료 20문장 전체 잠금 해제 토글
+         *   3) 일반 사용자 상태 초기화 (잠금 복원)
+         * ============================================================================
          */
-        function restoreFromHash() {
-            const parsed = parseResultHash();
-            if (!parsed) return;                                   // 해시가 없거나 형식이 아니면 현재 화면 유지
-            if (pendingResultCode === parsed.code) return;         // 로딩 연출 중인 결과
-            if (renderedResult && renderedResult.code === parsed.code) return;  // 이미 그려진 결과
-            renderResultPage(parsed.mbti, parsed.tci);
+        const ADMIN_TAP_COUNT = 5;
+        const ADMIN_TAP_WINDOW_MS = 4000;
+        const ADMIN_STORAGE_SESSION = 'uru_admin_session_v1';
+        const ADMIN_STORAGE_PAID = 'uru_admin_paid_v1';
+        // 관리자 키워드 SHA-256 해시값 (평문 키워드는 소스에 넣지 않습니다)
+        const ADMIN_KEYWORD_SHA256 = 'e5cb386dabacfe5f9639f4f301833460673a117497c7ba7c872fd697fd1e9c0e';
+
+        let adminTapCount = 0;
+        let adminTapFirstAt = 0;
+        let adminAuthBusy = false;
+
+        function adminToday() {
+            return Date.now ? Date.now() : (new Date()).getTime();
+        }
+
+        function rotr32(value, bits) {
+            return ((value >>> bits) | (value << (32 - bits))) >>> 0;
+        }
+
+        function utf8BytesOf(text) {
+            const bytes = [];
+            const str = String(text == null ? '' : text);
+            for (let i = 0; i < str.length; i++) {
+                let code = str.charCodeAt(i);
+                if (code >= 0xD800 && code <= 0xDBFF && i + 1 < str.length) {
+                    const next = str.charCodeAt(i + 1);
+                    if (next >= 0xDC00 && next <= 0xDFFF) {
+                        code = 0x10000 + ((code - 0xD800) << 10) + (next - 0xDC00);
+                        i++;
+                    }
+                }
+                if (code < 0x80) {
+                    bytes.push(code);
+                } else if (code < 0x800) {
+                    bytes.push(0xC0 | (code >> 6), 0x80 | (code & 0x3F));
+                } else if (code < 0x10000) {
+                    bytes.push(0xE0 | (code >> 12), 0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F));
+                } else {
+                    bytes.push(0xF0 | (code >> 18), 0x80 | ((code >> 12) & 0x3F), 0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F));
+                }
+            }
+            return bytes;
+        }
+
+        function sha256HexFallback(text) {
+            const K = [
+                0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+                0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+                0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+                0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+                0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+                0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+                0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+                0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+            ];
+            const bytes = utf8BytesOf(text);
+            const bitLen = bytes.length * 8;
+            bytes.push(0x80);
+            while ((bytes.length % 64) !== 56) bytes.push(0);
+            const high = Math.floor(bitLen / 0x100000000);
+            const low = bitLen >>> 0;
+            bytes.push((high >>> 24) & 255, (high >>> 16) & 255, (high >>> 8) & 255, high & 255);
+            bytes.push((low >>> 24) & 255, (low >>> 16) & 255, (low >>> 8) & 255, low & 255);
+
+            const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+            const W = new Array(64);
+            for (let offset = 0; offset < bytes.length; offset += 64) {
+                for (let i = 0; i < 16; i++) {
+                    W[i] = ((bytes[offset + i * 4] << 24) | (bytes[offset + i * 4 + 1] << 16) | (bytes[offset + i * 4 + 2] << 8) | bytes[offset + i * 4 + 3]) >>> 0;
+                }
+                for (let i = 16; i < 64; i++) {
+                    const s0 = rotr32(W[i - 15], 7) ^ rotr32(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+                    const s1 = rotr32(W[i - 2], 17) ^ rotr32(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+                    W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+                }
+                let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+                for (let i = 0; i < 64; i++) {
+                    const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+                    const S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const temp2 = (S0 + maj) >>> 0;
+                    h = g; g = f; f = e; e = (d + temp1) >>> 0;
+                    d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+                }
+                H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+                H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+            }
+            let hex = '';
+            for (let i = 0; i < 8; i++) hex += ('00000000' + H[i].toString(16)).slice(-8);
+            return hex;
+        }
+
+        function sha256Hex(text) {
+            const subtle = (typeof crypto !== 'undefined' && crypto && crypto.subtle) ? crypto.subtle : null;
+            if (subtle && typeof subtle.digest === 'function') {
+                try {
+                    const data = new Uint8Array(utf8BytesOf(text));
+                    return Promise.resolve(subtle.digest('SHA-256', data)).then(buffer => {
+                        const view = new Uint8Array(buffer);
+                        let hex = '';
+                        for (let i = 0; i < view.length; i++) hex += ('0' + view[i].toString(16)).slice(-2);
+                        return hex;
+                    }).catch(() => sha256HexFallback(text));
+                } catch (err) {
+                    // Web Crypto 실패 시 순수 JS 폴백으로 진행
+                }
+            }
+            return Promise.resolve(sha256HexFallback(text));
+        }
+
+        function isAdminSessionActive() {
+            try { return sessionStorage.getItem(ADMIN_STORAGE_SESSION) === '1'; } catch (err) { return false; }
+        }
+
+        function isAdminPaidSaved() {
+            try { return sessionStorage.getItem(ADMIN_STORAGE_PAID) === '1'; } catch (err) { return false; }
         }
 
         /**
-         * 페이지 로드 시 URL 해시(#INTJ-HHLH 등)가 있으면 해당 결과 페이지 바로 복원
+         * 헤더 로고 탭 처리 — 일반 탭은 기존처럼 resetApp(), 4초 안에 5번 연속 탭하면 관리자 인증 모달
+         */
+        function handleBrandTap() {
+            const now = adminToday();
+            if (!adminTapFirstAt || (now - adminTapFirstAt) > ADMIN_TAP_WINDOW_MS) {
+                adminTapFirstAt = now;
+                adminTapCount = 0;
+            }
+            adminTapCount += 1;
+            if (adminTapCount >= ADMIN_TAP_COUNT) {
+                adminTapCount = 0;
+                adminTapFirstAt = 0;
+                openAdminFlow();
+                return;
+            }
+            resetApp();
+        }
+
+        function openAdminFlow() {
+            if (isAdminSessionActive()) {
+                openAdminPanel();
+                return;
+            }
+            const modal = document.getElementById('admin-auth-modal');
+            const input = document.getElementById('admin-auth-input');
+            const errorEl = document.getElementById('admin-auth-error');
+            if (errorEl) errorEl.classList.add('hidden');
+            if (input) {
+                input.value = '';
+                try { input.focus(); } catch (err) {}
+            }
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeAdminAuthModal() {
+            const modal = document.getElementById('admin-auth-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            const input = document.getElementById('admin-auth-input');
+            if (input) input.value = '';
+            const errorEl = document.getElementById('admin-auth-error');
+            if (errorEl) errorEl.classList.add('hidden');
+        }
+
+        function showAdminAuthError(message) {
+            const errorEl = document.getElementById('admin-auth-error');
+            if (errorEl) {
+                errorEl.textContent = message;
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        function submitAdminAuth() {
+            if (adminAuthBusy) return;
+            const input = document.getElementById('admin-auth-input');
+            const keyword = input ? String(input.value || '') : '';
+            if (!keyword) {
+                showAdminAuthError('키워드를 입력해 주십시오.');
+                return;
+            }
+            adminAuthBusy = true;
+            sha256Hex(keyword).then(digest => {
+                adminAuthBusy = false;
+                if (input) input.value = '';
+                if (digest !== ADMIN_KEYWORD_SHA256) {
+                    showAdminAuthError('키워드가 일치하지 않습니다.');
+                    return;
+                }
+                try { sessionStorage.setItem(ADMIN_STORAGE_SESSION, '1'); } catch (err) {}
+                closeAdminAuthModal();
+                openAdminPanel();
+            }).catch(() => {
+                adminAuthBusy = false;
+                showAdminAuthError('인증 처리 중 문제가 발생했습니다.');
+            });
+        }
+
+        function adminReadSelection() {
+            const mbtiEl = document.getElementById('admin-mbti-select');
+            const mbti = mbtiEl ? String(mbtiEl.value || '') : '';
+            if (RESULT_TOKEN_MBTI_ORDER.indexOf(mbti) < 0) return null;
+            const ids = { NS: 'admin-tci-ns', HA: 'admin-tci-ha', RD: 'admin-tci-rd', PS: 'admin-tci-ps' };
+            const tci = {};
+            Object.keys(ids).forEach(dim => {
+                const el = document.getElementById(ids[dim]);
+                const val = el ? String(el.value || '') : '';
+                tci[dim] = (val === 'L') ? 'L' : 'H';
+            });
+            return { mbti: mbti, tci: tci };
+        }
+
+        function syncAdminPanel() {
+            const statusEl = document.getElementById('admin-current-status');
+            const paidToggle = document.getElementById('admin-paid-toggle');
+            if (statusEl) {
+                if (renderedResult && renderedResult.code) {
+                    const token = encodeResultToken(renderedResult.code);
+                    statusEl.textContent = '현재 조합: ' + renderedResult.code + (token ? ' · 토큰 ' + token : '');
+                } else {
+                    statusEl.textContent = '현재 조합: (결과 화면 없음)';
+                }
+            }
+            if (paidToggle) paidToggle.checked = Boolean(PLAN_CONFIG.isPaidUser);
+
+            const targetMbti = renderedResult ? renderedResult.mbti : '';
+            const targetTci = renderedResult ? renderedResult.tci : null;
+            if (targetMbti) {
+                const mbtiEl = document.getElementById('admin-mbti-select');
+                if (mbtiEl && RESULT_TOKEN_MBTI_ORDER.indexOf(targetMbti) >= 0) mbtiEl.value = targetMbti;
+            }
+            if (targetTci) {
+                const ids = { NS: 'admin-tci-ns', HA: 'admin-tci-ha', RD: 'admin-tci-rd', PS: 'admin-tci-ps' };
+                Object.keys(ids).forEach(dim => {
+                    const el = document.getElementById(ids[dim]);
+                    if (el && (targetTci[dim] === 'H' || targetTci[dim] === 'L')) el.value = targetTci[dim];
+                });
+            }
+        }
+
+        function openAdminPanel() {
+            const panel = document.getElementById('admin-panel');
+            if (panel) panel.classList.remove('hidden');
+            syncAdminPanel();
+        }
+
+        function closeAdminPanel() {
+            const panel = document.getElementById('admin-panel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        function adminLogout() {
+            try { sessionStorage.removeItem(ADMIN_STORAGE_SESSION); } catch (err) {}
+            try { sessionStorage.removeItem(ADMIN_STORAGE_PAID); } catch (err) {}
+            PLAN_CONFIG.isPaidUser = false;
+            refreshResultLocks();
+            closeAdminPanel();
+            showToast('관리자 모드가 종료되었습니다.');
+        }
+
+        /**
+         * 관리자 선택(MBTI × TCI)을 즉시 결과 화면으로 적용
+         */
+        function adminApplySelection() {
+            const selection = adminReadSelection();
+            if (!selection) return;
+            withContent(() => {
+                renderResultPage(selection.mbti, selection.tci);
+                const code = selection.mbti + '-' + selection.tci.NS + selection.tci.HA + selection.tci.RD + selection.tci.PS;
+                pendingResultCode = null;
+                setShareHash(code);
+                syncAdminPanel();
+            });
+        }
+
+        /**
+         * 유료 기능(20문장 전체) 즉시 해제/잠금 토글
+         */
+        function adminTogglePaid(isChecked) {
+            const unlocked = Boolean(isChecked);
+            PLAN_CONFIG.isPaidUser = unlocked;
+            try {
+                if (unlocked) sessionStorage.setItem(ADMIN_STORAGE_PAID, '1');
+                else sessionStorage.removeItem(ADMIN_STORAGE_PAID);
+            } catch (err) {}
+            refreshResultLocks();
+            syncAdminPanel();
+            showToast(unlocked ? '유료 기능 해제: 20문장 전체 공개' : '유료 기능 잠금 복원: 무료 8문장 공개');
+        }
+
+        /**
+         * 일반 사용자 상태 초기화 (잠금 복원 + 저장된 결제·광고 상태 삭제)
+         */
+        function adminResetUserState() {
+            PLAN_CONFIG.isPaidUser = false;
+            PLAN_CONFIG.isAdUnlocked = false;
+            try { sessionStorage.removeItem(ADMIN_STORAGE_PAID); } catch (err) {}
+            try { sessionStorage.removeItem('uru_ad_unlocked_v1'); } catch (err) {}
+            try {
+                localStorage.removeItem('uru_paid_unlocked_v1');
+                localStorage.removeItem('uru_ad_unlocked_v1');
+            } catch (err) {}
+            refreshResultLocks();
+            syncAdminPanel();
+            showToast('일반 사용자 상태로 초기화했습니다 (무료 8문장).');
+        }
+
+        function initAdminOnLoad() {
+            if (!isAdminSessionActive()) return;
+            if (isAdminPaidSaved()) PLAN_CONFIG.isPaidUser = true;
+            openAdminPanel();
+            if (renderedResult) refreshResultLocks();
+        }
+
+
+        /**
+         * URL(?r=<토큰> · queryParams · 해시 토큰 · 기존 #INTJ-HHLH · 토스 진입 스킴)에 결과가 있으면
+         * 해당 결과 화면을 복원합니다. 문장 데이터가 준비된 뒤에만 호출됩니다(withContent 경유).
+         */
+        function restoreFromHash() {
+            const parsed = parseResultHash();
+            if (!parsed) return;                                   // 결과 지정이 없거나 형식이 아니면 현재 화면 유지
+            if (pendingResultCode === parsed.code) return;         // 로딩 연출 중인 결과
+            if (renderedResult && renderedResult.code === parsed.code) return;  // 이미 그려진 결과
+            renderResultPage(parsed.mbti, parsed.tci);
+            // 주소창에는 난독화 토큰(?r=...)만 남깁니다. (기존 #MBTI-TCI 링크로 들어온 경우도 정리)
+            setShareHash(parsed.code);
+        }
+
+        /**
+         * 페이지 로드 시 주소의 결과(?r=<토큰> · 기존 #INTJ-HHLH · 토스 딥링크)를 바로 복원
          */
         window.addEventListener('DOMContentLoaded', () => {
             scrollToTop();
+            initAdminOnLoad();
             withContent(restoreFromHash);
         });
 
@@ -1989,7 +2765,23 @@ const TYPE_FRAMES = {
             refresh: refreshResultLocks,
             renderResultPage,
             ensureContentLoaded,
-            retryContentLoad
+            retryContentLoad,
+            encodeResultToken,
+            decodeResultToken,
+            parseResultHash,
+            shareHandler: null,
+            setInitialUrl: (url) => {
+                if (typeof url !== 'string' || !url) return;
+                if (tossInitialUrl === url) return;
+                tossInitialUrl = url;
+                withContent(restoreFromHash);
+            },
+            admin: {
+                open: openAdminFlow,
+                logout: adminLogout,
+                togglePaid: adminTogglePaid,
+                resetUserState: adminResetUserState
+            }
         };
     </script>
 </body>
