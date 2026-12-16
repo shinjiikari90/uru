@@ -2394,7 +2394,7 @@ const TYPE_FRAMES = {
          * ============================================================================
          * 7. 숨은 관리자 모드 (심사·검수·QA 전용 — 일반 UI에는 노출되지 않음)
          * ----------------------------------------------------------------------------
-         * - 진입: 상단 헤더 로고(유루 타이틀 영역)를 4초 안에 5번 연속 탭
+         * - 진입: 상단 헤더 로고(유루 타이틀 영역)를 8초 안에 5번 연속 탭
          * - 인증: 관리자 키워드의 SHA-256 해시값만 코드에 보관하고 Web Crypto 로 비교
          *         (crypto.subtle 미지원 HTTP 환경에서는 순수 JS SHA-256 폴백)
          * - 인증 성공 시 sessionStorage 로 세션 유지, 플로팅 관리자 패널 표시
@@ -2404,7 +2404,7 @@ const TYPE_FRAMES = {
          * ============================================================================
          */
         const ADMIN_TAP_COUNT = 5;
-        const ADMIN_TAP_WINDOW_MS = 4000;
+        const ADMIN_TAP_WINDOW_MS = 8000;
         const ADMIN_STORAGE_SESSION = 'uru_admin_session_v1';
         const ADMIN_STORAGE_PAID = 'uru_admin_paid_v1';
         // 관리자 키워드 SHA-256 해시값 (평문 키워드는 소스에 넣지 않습니다)
@@ -2524,7 +2524,7 @@ const TYPE_FRAMES = {
         }
 
         /**
-         * 헤더 로고 탭 처리 — 일반 탭은 기존처럼 resetApp(), 4초 안에 5번 연속 탭하면 관리자 인증 모달
+         * 헤더 로고 탭 처리 — 일반 탭은 기존처럼 resetApp(), 8초 안에 5번 연속 탭하면 관리자 인증 모달
          */
         function handleBrandTap() {
             const now = adminToday();
